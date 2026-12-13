@@ -1007,12 +1007,8 @@ public partial class MainWindow : Window
 
         var hasConflict = isMsiCenterRunning || isMsiServiceRunning;
 
-        RgbConflictWarningText.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
-        MysticLightStatusIcon.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
-        MysticLightStatusText.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
-        ForceRgbApplyButton.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
-        KillMysticLightButton.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
-        DisableMysticLightButton.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
+        RgbConflictWarningBorder.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
+        MysticLightBanner.Visibility = hasConflict ? Visibility.Visible : Visibility.Collapsed;
 
         if (hasConflict)
         {
@@ -1025,13 +1021,24 @@ public partial class MainWindow : Window
             {
                 details.Append($"Mystic Light services active: {string.Join(", ", runningServices)}. ");
             }
-            details.Append("Open MSI Center, disable Mystic Light control for your device, then use 'Force Re-apply' or re-apply your effect.");
+            details.Append("Open MSI Center, disable Mystic Light control for your device, then use the actions below.");
             MysticLightStatusText.Text = details.ToString();
+
+            ForceRgbApplyButton.Visibility = Visibility.Visible;
+            KillMysticLightButton.Visibility = Visibility.Visible;
+            DisableMysticLightButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ForceRgbApplyButton.Visibility = Visibility.Collapsed;
+            KillMysticLightButton.Visibility = Visibility.Collapsed;
+            DisableMysticLightButton.Visibility = Visibility.Collapsed;
         }
 
-        // Enable/disable Kill button based on conflict
-        KillMysticLightButton.IsEnabled = hasConflict;
-        DisableMysticLightButton.IsEnabled = hasConflict;
+        // Enable/disable buttons based on conflict and admin status
+        var isAdmin = IsRunningAsAdministrator();
+        KillMysticLightButton.IsEnabled = hasConflict && isAdmin;
+        DisableMysticLightButton.IsEnabled = hasConflict && isAdmin;
     }
 
     private (bool IsRunning, List<string> ProcessNames) CheckMsiProcesses()
