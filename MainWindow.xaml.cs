@@ -59,8 +59,16 @@ public partial class MainWindow : Window
         Closed += MainWindow_Closed;
         ColorPlane.SizeChanged += ColorPlane_SizeChanged;
         HueWheelSurface.SizeChanged += HueWheelSurface_SizeChanged;
-        InitializeHueWheel();
-        SetPickerFromColor(_selectedColor);
+
+        try
+        {
+            InitializeHueWheel();
+            SetPickerFromColor(_selectedColor);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color picker init failed: {ex.Message}\n\n{ex.StackTrace}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -472,95 +480,116 @@ public partial class MainWindow : Window
 
     private void RgbDeviceList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        _rgbTargets.Clear();
-        if (RgbDeviceList.SelectedItem is RgbDevice device)
+        try
         {
-            _rgbTargets.Add(new RgbLightingTarget("Entire Device", null, 0, device.LedCount, device.Modes, device.ActiveMode));
-            if (device.ProtocolVersion >= 6)
+            _rgbTargets.Clear();
+            if (RgbDeviceList.SelectedItem is RgbDevice device)
             {
-                foreach (var zone in device.Zones)
+                _rgbTargets.Add(new RgbLightingTarget("Entire Device", null, 0, device.LedCount, device.Modes, device.ActiveMode));
+                if (device.ProtocolVersion >= 6)
                 {
-                    var label = zone.LedCount > 0 ? $"{zone.DisplayName} ({zone.LedCount} LEDs)" : zone.DisplayName;
-                    _rgbTargets.Add(new RgbLightingTarget(label, zone.Index, zone.FirstLedIndex, zone.LedCount, zone.Modes, zone.ActiveMode));
+                    foreach (var zone in device.Zones)
+                    {
+                        var label = zone.LedCount > 0 ? $"{zone.DisplayName} ({zone.LedCount} LEDs)" : zone.DisplayName;
+                        _rgbTargets.Add(new RgbLightingTarget(label, zone.Index, zone.FirstLedIndex, zone.LedCount, zone.Modes, zone.ActiveMode));
+                    }
                 }
+
+                RgbTargetCombo.SelectedIndex = _rgbTargets.Count > 0 ? 0 : -1;
+            }
+            else
+            {
+                _rgbModes.Clear();
+                RgbTargetCombo.SelectedItem = null;
             }
 
-            RgbTargetCombo.SelectedIndex = _rgbTargets.Count > 0 ? 0 : -1;
+            UpdateRgbControlAvailability();
         }
-        else
+        catch (Exception ex)
         {
-            _rgbModes.Clear();
-            RgbTargetCombo.SelectedItem = null;
+            MessageBox.Show($"Device selection error: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-
-        UpdateRgbControlAvailability();
     }
 
     private void RgbTargetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        _rgbModes.Clear();
-        if (RgbTargetCombo.SelectedItem is RgbLightingTarget target)
+        try
         {
-            for (var index = 0; index < target.Modes.Count; index++)
+            _rgbModes.Clear();
+            if (RgbTargetCombo.SelectedItem is RgbLightingTarget target)
             {
-                _rgbModes.Add(new RgbModeOption(target.Modes[index].Name, index, target.Modes[index]));
+                for (var index = 0; index < target.Modes.Count; index++)
+                {
+                    _rgbModes.Add(new RgbModeOption(target.Modes[index].Name, index, target.Modes[index]));
+                }
+
+                RgbModeCombo.SelectedIndex = target.ActiveMode >= 0 && target.ActiveMode < _rgbModes.Count
+                    ? target.ActiveMode
+                    : _rgbModes.Count > 0 ? 0 : -1;
+            }
+            else
+            {
+                RgbModeCombo.SelectedIndex = -1;
             }
 
-            RgbModeCombo.SelectedIndex = target.ActiveMode >= 0 && target.ActiveMode < _rgbModes.Count
-                ? target.ActiveMode
-                : _rgbModes.Count > 0 ? 0 : -1;
+            UpdateRgbControlAvailability();
         }
-        else
+        catch (Exception ex)
         {
-            RgbModeCombo.SelectedIndex = -1;
+            MessageBox.Show($"Target selection error: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-
-        UpdateRgbControlAvailability();
     }
 
     private void RgbModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (RgbModeCombo.SelectedItem is not RgbModeOption option)
+        try
         {
+            if (RgbModeCombo.SelectedItem is not RgbModeOption option)
+            {
+                UpdateRgbControlAvailability();
+                return;
+            }
+
+            var flags = option.Mode.Flags;
+            var supportsPerLed = (flags & RgbMode.HasPerLedColor) != 0;
+            var supportsModeSpecific = (flags & RgbMode.HasModeSpecificColor) != 0;
+            var supportsRandom = (flags & RgbMode.HasRandomColor) != 0;
+            var colorMode = (RgbColorMode)option.Mode.ColorMode;
+            if ((colorMode == RgbColorMode.PerLed && !supportsPerLed) ||
+                (colorMode == RgbColorMode.ModeSpecific && !supportsModeSpecific) ||
+                (colorMode == RgbColorMode.Random && !supportsRandom))
+            {
+                colorMode = supportsPerLed ? RgbColorMode.PerLed
+                    : supportsModeSpecific ? RgbColorMode.ModeSpecific
+                    : supportsRandom ? RgbColorMode.Random
+                    : RgbColorMode.None;
+            }
+
+            _updatingRgbControls = true;
+            PerLedColorRadio.IsEnabled = supportsPerLed;
+            ModeSpecificColorRadio.IsEnabled = supportsModeSpecific;
+            RandomColorRadio.IsEnabled = supportsRandom;
+            PerLedColorRadio.IsChecked = colorMode == RgbColorMode.PerLed;
+            ModeSpecificColorRadio.IsChecked = colorMode == RgbColorMode.ModeSpecific;
+            RandomColorRadio.IsChecked = colorMode == RgbColorMode.Random;
+            RgbSpeedSlider.IsEnabled = (flags & RgbMode.HasSpeed) != 0;
+            RgbBrightnessSlider.IsEnabled = (flags & RgbMode.HasBrightness) != 0;
+            RgbSpeedSlider.Value = ToPercent(option.Mode.SpeedMin, option.Mode.SpeedMax, option.Mode.Speed, 50);
+            RgbBrightnessSlider.Value = ToPercent(option.Mode.BrightnessMin, option.Mode.BrightnessMax, option.Mode.Brightness, 100);
+            _updatingRgbControls = false;
+
+            if (RgbDeviceList.SelectedItem is RgbDevice device && RgbTargetCombo.SelectedItem is RgbLightingTarget target)
+            {
+                SetPickerFromColor(GetCurrentColor(device, target, option));
+            }
+
+            UpdateRgbColorModeAvailability();
             UpdateRgbControlAvailability();
-            return;
         }
-
-        var flags = option.Mode.Flags;
-        var supportsPerLed = (flags & RgbMode.HasPerLedColor) != 0;
-        var supportsModeSpecific = (flags & RgbMode.HasModeSpecificColor) != 0;
-        var supportsRandom = (flags & RgbMode.HasRandomColor) != 0;
-        var colorMode = (RgbColorMode)option.Mode.ColorMode;
-        if ((colorMode == RgbColorMode.PerLed && !supportsPerLed) ||
-            (colorMode == RgbColorMode.ModeSpecific && !supportsModeSpecific) ||
-            (colorMode == RgbColorMode.Random && !supportsRandom))
+        catch (Exception ex)
         {
-            colorMode = supportsPerLed ? RgbColorMode.PerLed
-                : supportsModeSpecific ? RgbColorMode.ModeSpecific
-                : supportsRandom ? RgbColorMode.Random
-                : RgbColorMode.None;
+            MessageBox.Show($"Mode selection error: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-
-        _updatingRgbControls = true;
-        PerLedColorRadio.IsEnabled = supportsPerLed;
-        ModeSpecificColorRadio.IsEnabled = supportsModeSpecific;
-        RandomColorRadio.IsEnabled = supportsRandom;
-        PerLedColorRadio.IsChecked = colorMode == RgbColorMode.PerLed;
-        ModeSpecificColorRadio.IsChecked = colorMode == RgbColorMode.ModeSpecific;
-        RandomColorRadio.IsChecked = colorMode == RgbColorMode.Random;
-        RgbSpeedSlider.IsEnabled = (flags & RgbMode.HasSpeed) != 0;
-        RgbBrightnessSlider.IsEnabled = (flags & RgbMode.HasBrightness) != 0;
-        RgbSpeedSlider.Value = ToPercent(option.Mode.SpeedMin, option.Mode.SpeedMax, option.Mode.Speed, 50);
-        RgbBrightnessSlider.Value = ToPercent(option.Mode.BrightnessMin, option.Mode.BrightnessMax, option.Mode.Brightness, 100);
-        _updatingRgbControls = false;
-
-        if (RgbDeviceList.SelectedItem is RgbDevice device && RgbTargetCombo.SelectedItem is RgbLightingTarget target)
-        {
-            SetPickerFromColor(GetCurrentColor(device, target, option));
-        }
-
-        UpdateRgbColorModeAvailability();
-        UpdateRgbControlAvailability();
     }
 
     private void RgbColorMode_Checked(object sender, RoutedEventArgs e)
@@ -742,26 +771,47 @@ public partial class MainWindow : Window
 
     private void ColorPlane_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        ColorPlane.CaptureMouse();
-        SetColorFromPoint(e.GetPosition(ColorPlane));
-        e.Handled = true;
+        try
+        {
+            ColorPlane.CaptureMouse();
+            SetColorFromPoint(e.GetPosition(ColorPlane));
+            e.Handled = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color plane interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void ColorPlane_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (ColorPlane.IsMouseCaptured && e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        try
         {
-            SetColorFromPoint(e.GetPosition(ColorPlane));
-            e.Handled = true;
+            if (ColorPlane.IsMouseCaptured && e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+            {
+                SetColorFromPoint(e.GetPosition(ColorPlane));
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color plane interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void ColorPlane_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (ColorPlane.IsMouseCaptured)
+        try
         {
-            ColorPlane.ReleaseMouseCapture();
-            e.Handled = true;
+            if (ColorPlane.IsMouseCaptured)
+            {
+                ColorPlane.ReleaseMouseCapture();
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color plane interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -769,30 +819,51 @@ public partial class MainWindow : Window
 
     private void HueWheelSurface_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (ColorPlane.IsMouseOver || !TrySetHueFromPoint(e.GetPosition(HueWheelSurface)))
+        try
         {
-            return;
-        }
+            if (ColorPlane.IsMouseOver || !TrySetHueFromPoint(e.GetPosition(HueWheelSurface)))
+            {
+                return;
+            }
 
-        HueWheelSurface.CaptureMouse();
-        e.Handled = true;
+            HueWheelSurface.CaptureMouse();
+            e.Handled = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue wheel interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void HueWheelSurface_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (HueWheelSurface.IsMouseCaptured && e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        try
         {
-            TrySetHueFromPoint(e.GetPosition(HueWheelSurface));
-            e.Handled = true;
+            if (HueWheelSurface.IsMouseCaptured && e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+            {
+                TrySetHueFromPoint(e.GetPosition(HueWheelSurface));
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue wheel interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void HueWheelSurface_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (HueWheelSurface.IsMouseCaptured)
+        try
         {
-            HueWheelSurface.ReleaseMouseCapture();
-            e.Handled = true;
+            if (HueWheelSurface.IsMouseCaptured)
+            {
+                HueWheelSurface.ReleaseMouseCapture();
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue wheel interaction failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -800,28 +871,43 @@ public partial class MainWindow : Window
 
     private void SetColorFromPoint(Point point)
     {
-        _saturation = ColorPlane.ActualWidth <= 0 ? 0 : Math.Clamp(point.X / ColorPlane.ActualWidth, 0, 1);
-        _value = ColorPlane.ActualHeight <= 0 ? 0 : 1 - Math.Clamp(point.Y / ColorPlane.ActualHeight, 0, 1);
-        UpdateColorFromCoordinates();
+        try
+        {
+            _saturation = ColorPlane.ActualWidth <= 0 ? 0 : Math.Clamp(point.X / ColorPlane.ActualWidth, 0, 1);
+            _value = ColorPlane.ActualHeight <= 0 ? 0 : 1 - Math.Clamp(point.Y / ColorPlane.ActualHeight, 0, 1);
+            UpdateColorFromCoordinates();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color coordinate calculation failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private bool TrySetHueFromPoint(Point point)
     {
-        var centerX = HueWheelSurface.ActualWidth / 2;
-        var centerY = HueWheelSurface.ActualHeight / 2;
-        var x = point.X - centerX;
-        var y = point.Y - centerY;
-        var radius = Math.Sqrt((x * x) + (y * y));
-        if (radius < centerX * 0.68 || radius > centerX)
+        try
         {
+            var centerX = HueWheelSurface.ActualWidth / 2;
+            var centerY = HueWheelSurface.ActualHeight / 2;
+            var x = point.X - centerX;
+            var y = point.Y - centerY;
+            var radius = Math.Sqrt((x * x) + (y * y));
+            if (radius < centerX * 0.68 || radius > centerX)
+            {
+                return false;
+            }
+
+            _hue = (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
+            UpdateHueSurface();
+            UpdateHueMarker();
+            UpdateColorFromCoordinates();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue calculation failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
-
-        _hue = (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
-        UpdateHueSurface();
-        UpdateHueMarker();
-        UpdateColorFromCoordinates();
-        return true;
     }
 
     private void UpdateColorFromCoordinates()
@@ -832,121 +918,170 @@ public partial class MainWindow : Window
 
     private void SetPickerFromColor(Color color)
     {
-        var hsv = RgbColorUtility.ToHsv(color);
-        if (hsv.Saturation > 0)
+        try
         {
-            _hue = hsv.Hue;
-        }
+            var hsv = RgbColorUtility.ToHsv(color);
+            if (hsv.Saturation > 0)
+            {
+                _hue = hsv.Hue;
+            }
 
-        _saturation = hsv.Saturation;
-        _value = hsv.Value;
-        _selectedColor = color;
-        UpdateHueSurface();
-        UpdateColorDisplay();
+            _saturation = hsv.Saturation;
+            _value = hsv.Value;
+            _selectedColor = color;
+            UpdateHueSurface();
+            UpdateColorDisplay();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color picker update failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void UpdateColorDisplay()
     {
-        _syncingColorPicker = true;
-        RgbColorText.Text = RgbColorUtility.ToHex(_selectedColor);
-        RgbRedText.Text = _selectedColor.R.ToString(CultureInfo.InvariantCulture);
-        RgbGreenText.Text = _selectedColor.G.ToString(CultureInfo.InvariantCulture);
-        RgbBlueText.Text = _selectedColor.B.ToString(CultureInfo.InvariantCulture);
-        RgbHueText.Text = _hue.ToString("0.##", CultureInfo.CurrentCulture);
-        RgbSaturationText.Text = (_saturation * 100).ToString("0.##", CultureInfo.CurrentCulture);
-        RgbValueText.Text = (_value * 100).ToString("0.##", CultureInfo.CurrentCulture);
-        ColorPreview.Background = new SolidColorBrush(_selectedColor);
-        _syncingColorPicker = false;
-        UpdateColorMarker();
-        UpdateHueMarker();
+        try
+        {
+            _syncingColorPicker = true;
+            RgbColorText.Text = RgbColorUtility.ToHex(_selectedColor);
+            RgbRedText.Text = _selectedColor.R.ToString(CultureInfo.InvariantCulture);
+            RgbGreenText.Text = _selectedColor.G.ToString(CultureInfo.InvariantCulture);
+            RgbBlueText.Text = _selectedColor.B.ToString(CultureInfo.InvariantCulture);
+            RgbHueText.Text = _hue.ToString("0.##", CultureInfo.CurrentCulture);
+            RgbSaturationText.Text = (_saturation * 100).ToString("0.##", CultureInfo.CurrentCulture);
+            RgbValueText.Text = (_value * 100).ToString("0.##", CultureInfo.CurrentCulture);
+            ColorPreview.Background = new SolidColorBrush(_selectedColor);
+            _syncingColorPicker = false;
+            UpdateColorMarker();
+            UpdateHueMarker();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color display update failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void UpdateHueSurface()
     {
-        if (HueColorLayer is not null)
+        try
         {
-            HueColorLayer.Background = new SolidColorBrush(RgbColorUtility.FromHsv(_hue, 1, 1));
+            if (HueColorLayer is not null)
+            {
+                HueColorLayer.Background = new SolidColorBrush(RgbColorUtility.FromHsv(_hue, 1, 1));
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue surface update failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void UpdateColorMarker()
     {
-        if (ColorPlane is null || ColorPlane.ActualWidth <= 0 || ColorPlane.ActualHeight <= 0)
+        try
         {
-            return;
-        }
+            if (ColorPlane is null || ColorPlane.ActualWidth <= 0 || ColorPlane.ActualHeight <= 0)
+            {
+                return;
+            }
 
-        Canvas.SetLeft(ColorMarker, Math.Clamp(
-            (_saturation * ColorPlane.ActualWidth) - (ColorMarker.Width / 2),
-            0,
-            Math.Max(0, ColorPlane.ActualWidth - ColorMarker.Width)));
-        Canvas.SetTop(ColorMarker, Math.Clamp(
-            ((1 - _value) * ColorPlane.ActualHeight) - (ColorMarker.Height / 2),
-            0,
-            Math.Max(0, ColorPlane.ActualHeight - ColorMarker.Height)));
+            Canvas.SetLeft(ColorMarker, Math.Clamp(
+                (_saturation * ColorPlane.ActualWidth) - (ColorMarker.Width / 2),
+                0,
+                Math.Max(0, ColorPlane.ActualWidth - ColorMarker.Width)));
+            Canvas.SetTop(ColorMarker, Math.Clamp(
+                ((1 - _value) * ColorPlane.ActualHeight) - (ColorMarker.Height / 2),
+                0,
+                Math.Max(0, ColorPlane.ActualHeight - ColorMarker.Height)));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color marker update failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void UpdateHueMarker()
     {
-        if (HueWheelSurface is null || HueWheelSurface.ActualWidth <= 0 || HueWheelSurface.ActualHeight <= 0)
+        try
         {
-            return;
-        }
+            if (HueWheelSurface is null || HueWheelSurface.ActualWidth <= 0 || HueWheelSurface.ActualHeight <= 0)
+            {
+                return;
+            }
 
-        var centerX = HueWheelSurface.ActualWidth / 2;
-        var centerY = HueWheelSurface.ActualHeight / 2;
-        var radians = _hue * Math.PI / 180;
-        var radius = Math.Min(centerX, centerY) * 0.47;
-        Canvas.SetLeft(HueMarker, centerX + (Math.Cos(radians) * radius) - (HueMarker.Width / 2));
-        Canvas.SetTop(HueMarker, centerY + (Math.Sin(radians) * radius) - (HueMarker.Height / 2));
+            var centerX = HueWheelSurface.ActualWidth / 2;
+            var centerY = HueWheelSurface.ActualHeight / 2;
+            var radians = _hue * Math.PI / 180;
+            var radius = Math.Min(centerX, centerY) * 0.47;
+            Canvas.SetLeft(HueMarker, centerX + (Math.Cos(radians) * radius) - (HueMarker.Width / 2));
+            Canvas.SetTop(HueMarker, centerY + (Math.Sin(radians) * radius) - (HueMarker.Height / 2));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue marker update failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void InitializeHueWheel()
     {
-        const int size = 256;
-        const double innerRadius = 88;
-        const double outerRadius = 126;
-        var pixels = new byte[size * size * 4];
-        var center = (size - 1) / 2d;
-        for (var y = 0; y < size; y++)
+        try
         {
-            for (var x = 0; x < size; x++)
+            const int size = 256;
+            const double innerRadius = 88;
+            const double outerRadius = 126;
+            var pixels = new byte[size * size * 4];
+            var center = (size - 1) / 2d;
+            for (var y = 0; y < size; y++)
             {
-                var dx = x - center;
-                var dy = y - center;
-                var radius = Math.Sqrt((dx * dx) + (dy * dy));
-                if (radius < innerRadius || radius > outerRadius)
+                for (var x = 0; x < size; x++)
                 {
-                    continue;
+                    var dx = x - center;
+                    var dy = y - center;
+                    var radius = Math.Sqrt((dx * dx) + (dy * dy));
+                    if (radius < innerRadius || radius > outerRadius)
+                    {
+                        continue;
+                    }
+
+                    var hue = (Math.Atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+                    var color = RgbColorUtility.FromHsv(hue, 1, 1);
+                    var offset = ((y * size) + x) * 4;
+                    pixels[offset] = color.B;
+                    pixels[offset + 1] = color.G;
+                    pixels[offset + 2] = color.R;
+                    pixels[offset + 3] = 255;
                 }
-
-                var hue = (Math.Atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-                var color = RgbColorUtility.FromHsv(hue, 1, 1);
-                var offset = ((y * size) + x) * 4;
-                pixels[offset] = color.B;
-                pixels[offset + 1] = color.G;
-                pixels[offset + 2] = color.R;
-                pixels[offset + 3] = 255;
             }
-        }
 
-        var bitmap = new WriteableBitmap(size, size, 96, 96, PixelFormats.Bgra32, null);
-        bitmap.WritePixels(new Int32Rect(0, 0, size, size), pixels, size * 4, 0);
-        bitmap.Freeze();
-        HueWheelImage.Source = bitmap;
+            var bitmap = new WriteableBitmap(size, size, 96, 96, PixelFormats.Bgra32, null);
+            bitmap.WritePixels(new Int32Rect(0, 0, size, size), pixels, size * 4, 0);
+            bitmap.Freeze();
+            HueWheelImage.Source = bitmap;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hue wheel initialization failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private static Color GetCurrentColor(RgbDevice device, RgbLightingTarget target, RgbModeOption option)
     {
-        if ((RgbColorMode)option.Mode.ColorMode == RgbColorMode.ModeSpecific && option.Mode.Colors.Length >= sizeof(uint))
+        try
         {
-            return RgbColorUtility.FromOpenRgbColor(BinaryPrimitives.ReadUInt32LittleEndian(option.Mode.Colors));
-        }
+            if ((RgbColorMode)option.Mode.ColorMode == RgbColorMode.ModeSpecific && option.Mode.Colors.Length >= sizeof(uint))
+            {
+                return RgbColorUtility.FromOpenRgbColor(BinaryPrimitives.ReadUInt32LittleEndian(option.Mode.Colors));
+            }
 
-        var ledIndex = target.FirstLedIndex;
-        return ledIndex >= 0 && ledIndex < device.Colors.Count
-            ? RgbColorUtility.FromOpenRgbColor(device.Colors[ledIndex])
-            : Color.FromRgb(67, 217, 179);
+            var ledIndex = target.FirstLedIndex;
+            return ledIndex >= 0 && ledIndex < device.Colors.Count
+                ? RgbColorUtility.FromOpenRgbColor(device.Colors[ledIndex])
+                : Color.FromRgb(67, 217, 179);
+        }
+        catch
+        {
+            return Color.FromRgb(67, 217, 179);
+        }
     }
 
     private RgbColorMode GetSelectedRgbColorMode()
