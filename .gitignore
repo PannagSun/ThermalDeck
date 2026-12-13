@@ -1,0 +1,6 @@
+bin/
+obj/
+ThermalDeck.Tests/bin/
+ThermalDeck.Tests/obj/
+publish/
+publish-tabfix/
