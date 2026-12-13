@@ -315,11 +315,7 @@ public partial class MainWindow : Window
 
     private void RunAsAdminButton_Click(object sender, RoutedEventArgs e)
     {
-        var exePath = Process.GetCurrentProcess().MainModule?.FileName;
-        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
-        {
-            exePath = Assembly.GetExecutingAssembly().Location;
-        }
+        var exePath = GetExecutablePath();
 
         if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
         {
@@ -339,6 +335,22 @@ public partial class MainWindow : Window
                 FanStatusText.Text = $"Failed to restart as Administrator: {ex.Message}";
             }
         }
+    }
+
+    private static string GetExecutablePath()
+    {
+        var baseDir = AppContext.BaseDirectory;
+        var exeName = Process.GetCurrentProcess().ProcessName + ".exe";
+        var exePath = Path.Combine(baseDir, exeName);
+
+        if (File.Exists(exePath))
+            return exePath;
+
+        var asmPath = Assembly.GetExecutingAssembly().Location;
+        if (!string.IsNullOrWhiteSpace(asmPath) && File.Exists(asmPath))
+            return asmPath;
+
+        return Process.GetCurrentProcess().MainModule?.FileName ?? "";
     }
 
     private async void RefreshDevices_Click(object sender, RoutedEventArgs e)

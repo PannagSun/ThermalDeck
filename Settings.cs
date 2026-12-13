@@ -28,12 +28,7 @@ internal static class StartupSettings
 
         if (enabled)
         {
-            var exePath = Assembly.GetExecutingAssembly().Location;
-            if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
-            {
-                exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
-            }
-
+            var exePath = GetExecutablePath();
             if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
             {
                 key.SetValue(AppName, $"\"{exePath}\" --minimized");
@@ -43,5 +38,25 @@ internal static class StartupSettings
         {
             key.DeleteValue(AppName, false);
         }
+    }
+
+    private static string GetExecutablePath()
+    {
+        // In single-file apps, Assembly.Location returns empty string
+        // Use AppContext.BaseDirectory which works in both regular and single-file modes
+        var baseDir = AppContext.BaseDirectory;
+        var exeName = Process.GetCurrentProcess().ProcessName + ".exe";
+        var exePath = Path.Combine(baseDir, exeName);
+
+        if (File.Exists(exePath))
+            return exePath;
+
+        // Fallback for regular builds
+        var asmPath = Assembly.GetExecutingAssembly().Location;
+        if (!string.IsNullOrWhiteSpace(asmPath) && File.Exists(asmPath))
+            return asmPath;
+
+        // Last resort
+        return Process.GetCurrentProcess().MainModule?.FileName ?? "";
     }
 }
