@@ -1,11 +1,36 @@
+using System;
+using System.Threading;
 using System.Windows;
 
 namespace ThermalDeck;
 
 public partial class App : Application
 {
+    private static Mutex? _singleInstanceMutex;
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Single-instance check (use Local namespace to avoid admin requirement)
+        const string mutexName = "Local\\ThermalDeck_SingleInstance";
+        bool createdNew;
+        try
+        {
+            _singleInstanceMutex = new Mutex(true, mutexName, out createdNew);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Fallback: skip single-instance check if mutex creation fails
+            createdNew = true;
+        }
+
+        if (!createdNew)
+        {
+            // Another instance is running - activate it and exit
+            MessageBox.Show("ThermalDeck is already running.", "ThermalDeck", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
         base.OnStartup(e);
 
         // Global exception handlers
@@ -38,5 +63,12 @@ public partial class App : Application
             mainWindow.WindowState = WindowState.Minimized;
         }
         mainWindow.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _singleInstanceMutex?.ReleaseMutex();
+        _singleInstanceMutex?.Dispose();
+        base.OnExit(e);
     }
 }
