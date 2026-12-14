@@ -121,6 +121,7 @@
                     <Border Style="{StaticResource CardBorder}" Padding="16,14" Margin="0,0,0,12" Background="{StaticResource SurfaceBrush}">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,0,4">
+                                <Button x:Name="RestartOpenRgbAdminButton" Content="Restart OpenRGB as Admin" Click="RestartOpenRgbAsAdmin_Click" Style="{StaticResource SecondaryButton}" Padding="14,8" FontSize="12" Cursor="Hand" ToolTip="Restart OpenRGB application as Administrator so it can access hardware" Margin="0,0,8,0"/>
                                 <Button x:Name="RestartOpenRgbButton" Content="Reconnect OpenRGB" Click="RestartOpenRgbConnection_Click" Style="{StaticResource SecondaryButton}" Padding="14,8" FontSize="12" Cursor="Hand" ToolTip="Reconnect to OpenRGB server and re-enumerate devices"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">

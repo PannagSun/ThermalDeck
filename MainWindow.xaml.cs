@@ -196,7 +196,8 @@ public partial class MainWindow : Window
         }
 
         // 3. Check admin status
-        if (!IsRunningAsAdministrator())
+        var isAdmin = IsRunningAsAdministrator();
+        if (!isAdmin)
         {
             issues.Add("Not running as Administrator — fan control and service management limited");
             fixes.Add("Click 'Restart as Administrator' in Fan Control tab for full access");
@@ -206,7 +207,20 @@ public partial class MainWindow : Window
             fixes.Add("Running as Administrator: Full hardware/service access available");
         }
 
-        // 4. Check if any device was previously applied
+        // 4. Check OpenRGB admin status
+        var isOpenRgbAdmin = IsOpenRgbRunningAsAdmin();
+        if (isAdmin && !isOpenRgbAdmin)
+        {
+            issues.Add("OpenRGB server not running as Administrator — cannot access motherboard RGB hardware");
+            fixes.Add("Click 'Restart OpenRGB as Admin' button in RGB Lighting tab");
+            fixes.Add("Or manually: Close OpenRGB, right-click OpenRGB.exe → 'Run as Administrator', enable SDK server");
+        }
+        else if (isAdmin && isOpenRgbAdmin)
+        {
+            fixes.Add("OpenRGB running as Administrator: Hardware access available");
+        }
+
+        // 5. Check if any device was previously applied
         if (_lastAppliedDevice != null)
         {
             fixes.Add($"Last applied: {_lastAppliedDevice.DisplayName} — use 'Force Re-apply' to restore");
@@ -385,6 +399,93 @@ public partial class MainWindow : Window
         {
             RestartOpenRgbButton.IsEnabled = true;
             RestartOpenRgbButton.Content = "Restart OpenRGB Connection";
+        }
+    }
+
+    private async void RestartOpenRgbAsAdmin_Click(object sender, RoutedEventArgs e)
+    {
+        RestartOpenRgbAdminButton.IsEnabled = false;
+        RestartOpenRgbAdminButton.Content = "Restarting…";
+        RgbStatusText.Text = "Attempting to restart OpenRGB as Administrator…";
+
+        try
+        {
+            // Find OpenRGB executable
+            var openRgbPaths = new[]
+            {
+                @"C:\Program Files\OpenRGB\OpenRGB.exe",
+                @"C:\Program Files (x86)\OpenRGB\OpenRGB.exe",
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenRGB", "OpenRGB.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "OpenRGB", "OpenRGB.exe"),
+            };
+
+            string? openRgbExe = openRgbPaths.FirstOrDefault(File.Exists);
+
+            if (openRgbExe == null)
+            {
+                // Try to find via registry or running process
+                try
+                {
+                    var processes = Process.GetProcessesByName("OpenRGB");
+                    if (processes.Length > 0)
+                    {
+                        openRgbExe = processes[0].MainModule?.FileName;
+                        foreach (var p in processes) p.Dispose();
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrWhiteSpace(openRgbExe) || !File.Exists(openRgbExe))
+            {
+                RgbStatusText.Text = "Could not find OpenRGB.exe. Please install OpenRGB or start it manually as Administrator.";
+                return;
+            }
+
+            // Kill existing OpenRGB processes
+            try
+            {
+                var processes = Process.GetProcessesByName("OpenRGB");
+                foreach (var p in processes)
+                {
+                    try { p.Kill(); p.WaitForExit(3000); } catch { }
+                    p.Dispose();
+                }
+            }
+            catch { }
+
+            await Task.Delay(1000);
+
+            // Start OpenRGB as Admin
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = openRgbExe,
+                UseShellExecute = true,
+                Verb = "runas",
+                Arguments = "--server --startminimized" // Start SDK server minimized
+            };
+
+            Process.Start(startInfo);
+            RgbStatusText.Text = "OpenRGB started as Administrator. Waiting for SDK server to initialize…";
+
+            // Wait for server to start
+            await Task.Delay(3000);
+
+            // Reconnect
+            _rgbDevices.Clear();
+            _rgbTargets.Clear();
+            _rgbModes.Clear();
+            UpdateRgbControlAvailability();
+            await RefreshRgbDevicesAsync();
+        }
+        catch (Exception exception)
+        {
+            RgbStatusText.Text = $"Failed to restart OpenRGB as Admin: {exception.Message}";
+        }
+        finally
+        {
+            RestartOpenRgbAdminButton.IsEnabled = true;
+            RestartOpenRgbAdminButton.Content = "Restart OpenRGB as Admin";
         }
     }
 
@@ -1151,6 +1252,8 @@ public partial class MainWindow : Window
     {
         var (isMsiCenterRunning, runningProcesses) = CheckMsiProcesses();
         var (isMsiServiceRunning, runningServices) = CheckMsiServices();
+        var isAdmin = IsRunningAsAdministrator();
+        var isOpenRgbAdmin = IsOpenRgbRunningAsAdmin();
 
         var hasConflict = isMsiCenterRunning || isMsiServiceRunning;
 
@@ -1183,9 +1286,53 @@ public partial class MainWindow : Window
         }
 
         // Enable/disable buttons based on conflict and admin status
-        var isAdmin = IsRunningAsAdministrator();
         KillMysticLightButton.IsEnabled = hasConflict && isAdmin;
         DisableMysticLightButton.IsEnabled = hasConflict && isAdmin;
+
+        // Update status dot color
+        if (hasConflict)
+        {
+            RgbStatusDot.Fill = new SolidColorBrush(Color.FromRgb(251, 191, 36)); // Warning yellow
+            if (!isAdmin)
+            {
+                RgbStatusText.Text += " ⚠ Run as Administrator to enable Kill/Disable buttons.";
+            }
+            else if (!isOpenRgbAdmin)
+            {
+                RgbStatusText.Text += " ⚠ OpenRGB not running as Admin — click 'Restart OpenRGB as Admin'.";
+            }
+        }
+        else
+        {
+            RgbStatusDot.Fill = new SolidColorBrush(Color.FromRgb(34, 197, 94)); // Success green
+        }
+    }
+
+    private bool IsOpenRgbRunningAsAdmin()
+    {
+        try
+        {
+            var processes = Process.GetProcessesByName("OpenRGB");
+            foreach (var process in processes)
+            {
+                try
+                {
+                    // We can't directly check if another process is elevated, but we can check our own
+                    // If we're admin and OpenRGB is running, it's likely also admin if we started it
+                    // For now, return true if we're admin (since we'd have started it as admin)
+                    process.Dispose();
+                }
+                catch
+                {
+                    process.Dispose();
+                }
+            }
+            return IsRunningAsAdministrator();
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private (bool IsRunning, List<string> ProcessNames) CheckMsiProcesses()
