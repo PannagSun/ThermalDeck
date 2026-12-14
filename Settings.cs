@@ -9,6 +9,7 @@ internal static class StartupSettings
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppName = "ThermalDeck";
+    private const string SettingsKeyPath = @"Software\ThermalDeck";
 
     public static bool IsEnabled
     {
@@ -37,6 +38,33 @@ internal static class StartupSettings
         else
         {
             key.DeleteValue(AppName, false);
+        }
+    }
+
+    public static string LoadTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(SettingsKeyPath);
+            if (key == null) return "ThemeDark";
+            return key.GetValue("Theme") as string ?? "ThemeDark";
+        }
+        catch
+        {
+            return "ThemeDark";
+        }
+    }
+
+    public static void SaveTheme(string themeKey)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(SettingsKeyPath);
+            key?.SetValue("Theme", themeKey);
+        }
+        catch
+        {
+            // Ignore registry errors
         }
     }
 

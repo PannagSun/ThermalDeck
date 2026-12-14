@@ -43,10 +43,17 @@ public partial class MainWindow : Window
     private string _lastAppliedColor = "";
     private RgbColorMode _lastAppliedColorMode;
 
+    // Theme management
+    private readonly string[] _themeKeys = { "ThemeDark", "ThemeLight", "ThemeGlass", "ThemeMidnight", "ThemeAmber" };
+    private readonly string[] _themeNames = { "Dark", "Light", "Glass", "Midnight Blue", "Amber" };
+    private string _currentThemeKey = "ThemeDark";
+
     public MainWindow()
     {
         InitializeComponent();
         _syncingColorPicker = false;
+        LoadThemeSettings();
+        ApplyTheme(_currentThemeKey);
         StartupCheckBox.IsChecked = StartupSettings.IsEnabled;
         UpdateRgbConflictWarning();
         FanCombo.ItemsSource = _fanControls;
@@ -68,6 +75,81 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             MessageBox.Show($"Color picker init failed: {ex.Message}\n\n{ex.StackTrace}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        MessageBox.Show("MainWindow constructor complete", "Debug", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void LoadThemeSettings()
+    {
+        try
+        {
+            var savedTheme = StartupSettings.LoadTheme();
+            if (!string.IsNullOrWhiteSpace(savedTheme) && _themeKeys.Contains(savedTheme))
+            {
+                _currentThemeKey = savedTheme;
+            }
+        }
+        catch
+        {
+            _currentThemeKey = "ThemeDark";
+        }
+    }
+
+    private void ApplyTheme(string themeKey)
+    {
+        if (!_themeKeys.Contains(themeKey))
+            return;
+
+        _currentThemeKey = themeKey;
+        StartupSettings.SaveTheme(themeKey);
+
+        // Load theme from embedded resource
+        var assembly = Assembly.GetExecutingAssembly();
+        var resourceName = $"ThermalDeck.Themes.{themeKey}.xaml";
+        using var stream = assembly.GetManifestResourceStream(resourceName);
+        if (stream != null)
+        {
+            var themeDict = (ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
+            if (themeDict != null)
+            {
+                // Merge theme resources into application resources
+                foreach (var key in themeDict.Keys)
+                {
+                    if (Application.Current.Resources.Contains(key))
+                    {
+                        Application.Current.Resources[key] = themeDict[key];
+                    }
+                    else
+                    {
+                        Application.Current.Resources.Add(key, themeDict[key]);
+                    }
+                }
+            }
+        }
+
+        // ThemeComboBox may not exist yet if Themes tab hasn't been loaded
+        UpdateThemeComboBox();
+    }
+
+    private void UpdateThemeComboBox()
+    {
+        if (ThemeComboBox != null)
+        {
+            var index = Array.IndexOf(_themeKeys, _currentThemeKey);
+            ThemeComboBox.SelectedIndex = index >= 0 ? index : 0;
+        }
+    }
+
+    private void ThemeComboBox_Loaded(object sender, RoutedEventArgs e)
+    {
+        UpdateThemeComboBox();
+    }
+
+    private void ThemeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ThemeComboBox.SelectedIndex >= 0 && ThemeComboBox.SelectedIndex < _themeKeys.Length)
+        {
+            ApplyTheme(_themeKeys[ThemeComboBox.SelectedIndex]);
         }
     }
 

@@ -1,0 +1,27 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Color Palette - Modern Dark Theme -->
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#0A0F1A"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#111827"/>
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#1A2332"/>
+    <SolidColorBrush x:Key="SurfaceActiveBrush" Color="#1F2A3E"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="#2D3A4F"/>
+    <SolidColorBrush x:Key="BorderHoverBrush" Color="#3D5A7F"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#00D4AA"/>
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#00E8BB"/>
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#00C09A"/>
+    <SolidColorBrush x:Key="AccentMutedBrush" Color="#00D4AA33"/>
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8FAFC"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#F43F5E"/>
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="#F87171"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24"/>
+    <SolidColorBrush x:Key="WarningHoverBrush" Color="#FCD34D"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#22C55E"/>
+    <SolidColorBrush x:Key="InfoBrush" Color="#3B82F6"/>
+
+    <!-- Shadow Colors -->
+    <Color x:Key="ShadowColor">#000000</Color>
+    <Color x:Key="AccentColor">#00D4AA</Color>
+</ResourceDictionary>

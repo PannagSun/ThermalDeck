@@ -308,6 +308,65 @@
                     </Grid>
                 </Grid>
             </TabItem>
+
+            <!-- Themes Tab -->
+            <TabItem Header="Themes">
+                <Grid Margin="24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Margin="0,0,0,20">
+                        <TextBlock Text="Appearance" FontSize="22" FontWeight="700"/>
+                        <TextBlock Text="Choose a theme to customize the look of ThermalDeck." Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="13" LineHeight="20"/>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Style="{StaticResource CardBorder}" Padding="24">
+                        <StackPanel>
+                            <TextBlock Text="THEME" Style="{StaticResource SectionHeader}"/>
+                            <ComboBox x:Name="ThemeComboBox"
+                                      SelectionChanged="ThemeComboBox_SelectionChanged"
+                                      Loaded="ThemeComboBox_Loaded"
+                                      Margin="0,0,0,16"
+                                      MinWidth="200">
+                                <ComboBoxItem Content="Dark (Default)" Tag="ThemeDark"/>
+                                <ComboBoxItem Content="Light" Tag="ThemeLight"/>
+                                <ComboBoxItem Content="Glass" Tag="ThemeGlass"/>
+                                <ComboBoxItem Content="Midnight Blue" Tag="ThemeMidnight"/>
+                                <ComboBoxItem Content="Amber" Tag="ThemeAmber"/>
+                            </ComboBox>
+
+                            <Border Style="{StaticResource CardBorder}" Padding="20" Margin="0,20,0,0" Background="{StaticResource SurfaceBrush}">
+                                <StackPanel>
+                                    <TextBlock Text="PREVIEW" Style="{StaticResource SectionHeader}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="Primary Button" Margin="0,0,12,0" Padding="16,8"/>
+                                        <Button Content="Secondary Button" Style="{StaticResource SecondaryButton}" Padding="16,8" Margin="0,0,12,0"/>
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <TextBox Text="Sample text input" Width="200" Margin="0,0,12,0"/>
+                                        <ComboBox Width="150" Margin="0,0,12,0">
+                                            <ComboBoxItem Content="Option 1"/>
+                                            <ComboBoxItem Content="Option 2"/>
+                                            <ComboBoxItem Content="Option 3"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <Slider Minimum="0" Maximum="100" Value="65" Width="200" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <RadioButton Content="Radio Option 1" GroupName="PreviewGroup"/>
+                                        <RadioButton Content="Radio Option 2" GroupName="PreviewGroup" Margin="20,0,0,0"/>
+                                        <CheckBox Content="Checkbox" Margin="20,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Theme changes apply immediately and are saved automatically."
+                                       Foreground="{StaticResource TextMutedBrush}" FontSize="11" Margin="0,16,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- Status Bar -->

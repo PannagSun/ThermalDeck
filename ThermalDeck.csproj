@@ -18,4 +18,11 @@
     <Compile Remove="ThermalDeck.Tests/**/*.cs" />
     <None Remove="ThermalDeck.Tests/**" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Themes\ThemeDark.xaml" />
+    <EmbeddedResource Include="Themes\ThemeLight.xaml" />
+    <EmbeddedResource Include="Themes\ThemeGlass.xaml" />
+    <EmbeddedResource Include="Themes\ThemeMidnight.xaml" />
+    <EmbeddedResource Include="Themes\ThemeAmber.xaml" />
+  </ItemGroup>
 </Project>
