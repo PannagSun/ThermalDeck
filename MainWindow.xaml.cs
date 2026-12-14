@@ -1115,7 +1115,9 @@ public partial class MainWindow : Window
             var x = point.X - centerX;
             var y = point.Y - centerY;
             var radius = Math.Sqrt((x * x) + (y * y));
-            if (radius < centerX * 0.68 || radius > centerX)
+            // Inner radius ratio matches InitializeHueWheel: 102/128 = 0.797
+            // Outer ring extends to edge of 280x280 surface (centerX = 140)
+            if (radius < centerX * 0.797 || radius > centerX)
             {
                 return false;
             }
@@ -1250,7 +1252,7 @@ public partial class MainWindow : Window
         try
         {
             const int size = 256;
-            const double innerRadius = 88;
+            const double innerRadius = 102; // Increased so 200x200 square fits inside colored ring
             const double outerRadius = 126;
             var pixels = new byte[size * size * 4];
             var center = (size - 1) / 2d;
