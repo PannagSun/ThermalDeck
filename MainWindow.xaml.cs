@@ -817,52 +817,80 @@ public partial class MainWindow : Window
 
     private void RgbColorText_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (!_syncingColorPicker && RgbColorUtility.TryParseHex(RgbColorText.Text, out var color))
+        try
         {
-            SetPickerFromColor(color);
+            if (!_syncingColorPicker && RgbColorUtility.TryParseHex(RgbColorText.Text, out var color))
+            {
+                SetPickerFromColor(color);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Hex color parsing failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void RgbComponentText_Changed(object sender, TextChangedEventArgs e)
     {
-        if (_syncingColorPicker ||
-            !byte.TryParse(RgbRedText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var red) ||
-            !byte.TryParse(RgbGreenText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var green) ||
-            !byte.TryParse(RgbBlueText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var blue))
+        try
         {
-            return;
-        }
+            if (_syncingColorPicker ||
+                !byte.TryParse(RgbRedText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var red) ||
+                !byte.TryParse(RgbGreenText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var green) ||
+                !byte.TryParse(RgbBlueText.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var blue))
+            {
+                return;
+            }
 
-        SetPickerFromColor(Color.FromRgb(red, green, blue));
+            SetPickerFromColor(Color.FromRgb(red, green, blue));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"RGB component parsing failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void HsvComponentText_Changed(object sender, TextChangedEventArgs e)
     {
-        if (_syncingColorPicker ||
-            !double.TryParse(RgbHueText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var hue) ||
-            !double.TryParse(RgbSaturationText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var saturation) ||
-            !double.TryParse(RgbValueText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ||
-            !double.IsFinite(hue) ||
-            !double.IsFinite(saturation) ||
-            !double.IsFinite(value) ||
-            hue is < 0 or > 360 ||
-            saturation is < 0 or > 100 ||
-            value is < 0 or > 100)
+        try
         {
-            return;
-        }
+            if (_syncingColorPicker ||
+                !double.TryParse(RgbHueText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var hue) ||
+                !double.TryParse(RgbSaturationText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var saturation) ||
+                !double.TryParse(RgbValueText.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ||
+                !double.IsFinite(hue) ||
+                !double.IsFinite(saturation) ||
+                !double.IsFinite(value) ||
+                hue is < 0 or > 360 ||
+                saturation is < 0 or > 100 ||
+                value is < 0 or > 100)
+            {
+                return;
+            }
 
-        _hue = hue;
-        _saturation = saturation / 100;
-        _value = value / 100;
-        UpdateColorFromCoordinates();
+            _hue = hue;
+            _saturation = saturation / 100;
+            _value = value / 100;
+            UpdateColorFromCoordinates();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"HSV component parsing failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void ColorSwatch_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string hex } && RgbColorUtility.TryParseHex(hex, out var color))
+        try
         {
-            SetPickerFromColor(color);
+            if (sender is Button { Tag: string hex } && RgbColorUtility.TryParseHex(hex, out var color))
+            {
+                SetPickerFromColor(color);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Color swatch selection failed: {ex.Message}", "ThermalDeck Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
