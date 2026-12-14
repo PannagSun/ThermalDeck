@@ -33,6 +33,7 @@
         <DropShadowEffect x:Key="ShadowMedium" BlurRadius="16" ShadowDepth="2" Opacity="0.15" Color="{StaticResource ShadowColor}"/>
         <DropShadowEffect x:Key="ShadowLarge" BlurRadius="24" ShadowDepth="4" Opacity="0.2" Color="{StaticResource ShadowColor}"/>
         <DropShadowEffect x:Key="ShadowGlow" BlurRadius="20" ShadowDepth="0" Opacity="0.3" Color="{StaticResource AccentColor}"/>
+        <DropShadowEffect x:Key="SliderThumbShadow" BlurRadius="8" ShadowDepth="0" Opacity="0.4" Color="{StaticResource AccentColor}"/>
 
         <!-- Typography -->
         <FontFamily x:Key="FontPrimary">Segoe UI Variable, Segoe UI, system-ui</FontFamily>
@@ -143,7 +144,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Border"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
+                                CornerRadius="16"
                                 Padding="{TemplateBinding Padding}"
                                 SnapsToDevicePixels="True">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
@@ -182,7 +183,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Border"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="50%"
+                                CornerRadius="16"
                                 SnapsToDevicePixels="True"
                                 Effect="{StaticResource ShadowSmall}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -570,11 +571,7 @@
                                     <Thumb Width="20" Height="20">
                                         <Thumb.Template>
                                             <ControlTemplate>
-                                                <Border Background="{StaticResource AccentBrush}" CornerRadius="10" BorderBrush="#0A0F1A" BorderThickness="3">
-                                                    <Border.Effect>
-                                                        <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.4" Color="{StaticResource AccentColor}"/>
-                                                    </Border.Effect>
-                                                </Border>
+                                                <Border Background="{StaticResource AccentBrush}" CornerRadius="10" BorderBrush="#0A0F1A" BorderThickness="3" Effect="{StaticResource SliderThumbShadow}"/>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>

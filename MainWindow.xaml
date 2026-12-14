@@ -124,7 +124,7 @@
                                 <Button x:Name="RestartOpenRgbButton" Content="Reconnect OpenRGB" Click="RestartOpenRgbConnection_Click" Style="{StaticResource SecondaryButton}" Padding="14,8" FontSize="12" Cursor="Hand" ToolTip="Reconnect to OpenRGB server and re-enumerate devices"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="RgbStatusDot" Width="8" Height="8" Fill="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" Effect="{StaticResource ShadowSmall}"/>
+                                <Ellipse x:Name="RgbStatusDot" Width="8" Height="8" Fill="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                 <TextBlock x:Name="RgbStatusText" Text="Connecting to OpenRGB…" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13"/>
                             </StackPanel>
                         </DockPanel>
@@ -242,19 +242,11 @@
                                             </Border.Background>
                                         </Border>
                                         <Canvas IsHitTestVisible="False">
-                                            <Ellipse x:Name="ColorMarker" Width="18" Height="18" Stroke="White" StrokeThickness="2.5" Fill="#44000000">
-                                                <Ellipse.Effect>
-                                                    <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-                                                </Ellipse.Effect>
-                                            </Ellipse>
+                                            <Ellipse x:Name="ColorMarker" Width="18" Height="18" Stroke="White" StrokeThickness="2.5" Fill="#44000000" Effect="{StaticResource ShadowSmall}"/>
                                         </Canvas>
                                     </Grid>
                                     <Canvas IsHitTestVisible="False">
-                                        <Ellipse x:Name="HueMarker" Width="18" Height="18" Stroke="White" StrokeThickness="2.5" Fill="#44000000">
-                                            <Ellipse.Effect>
-                                                <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.5" Color="Black"/>
-                                            </Ellipse.Effect>
-                                        </Ellipse>
+                                        <Ellipse x:Name="HueMarker" Width="18" Height="18" Stroke="White" StrokeThickness="2.5" Fill="#44000000" Effect="{StaticResource ShadowSmall}"/>
                                     </Canvas>
                                 </Grid>
 
